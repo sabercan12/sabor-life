@@ -1,17 +1,11 @@
-/* Sabor Life PWA - offline cache */
-const CACHE = 'saborlife-v1';
-const ASSETS = [
-  './',
-  'index.html',
-  'manifest.webmanifest',
-  'icons/icon-192.png',
-  'icons/icon-512.png',
-  'icons/icon-maskable-512.png',
-  'icons/apple-touch-icon.png'
-];
+/* Sabor Life PWA - network-first for the page, cache-first for hashed assets */
+const CACHE = 'saborlife-v2';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE)
+      .then(cache => Promise.all(SHELL.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => r.ok && cache.put(u, r)).catch(() => {}))))
+      .then(() => self.skipWaiting())
   );
 });
 self.addEventListener('activate', event => {
@@ -26,16 +20,16 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || url.origin !== location.origin) return;
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      caches.match('index.html', { ignoreSearch: true }).then(hit => hit || fetch(event.request))
+      fetch(new Request(event.request.url, { cache: 'no-cache' })).then(response => {
+        if (response.ok) { const copy = response.clone(); caches.open(CACHE).then(c => c.put('index.html', copy)); }
+        return response;
+      }).catch(() => caches.match('index.html', { ignoreSearch: true }))
     );
     return;
   }
   event.respondWith(
     caches.match(event.request, { ignoreSearch: true }).then(hit => hit || fetch(event.request).then(response => {
-      if (response.ok) {
-        const copy = response.clone();
-        caches.open(CACHE).then(cache => cache.put(event.request, copy));
-      }
+      if (response.ok) { const copy = response.clone(); caches.open(CACHE).then(c => c.put(event.request, copy)); }
       return response;
     }))
   );

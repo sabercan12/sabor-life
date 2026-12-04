@@ -18,7 +18,11 @@
   <body>
     <div id="root"></div>
     <script>
-      if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
+      if ('serviceWorker' in navigator) {
+        var had = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.addEventListener('controllerchange', function () { if (had && !window.__r) { window.__r = 1; location.reload(); } });
+        window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').then(function (r) { r.update(); }).catch(function () {}); });
+      }
     </script>
   </body>
 </html>
