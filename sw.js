@@ -1,5 +1,5 @@
 /* Sabor Life PWA - network-first for the page, cache-first for hashed assets */
-const CACHE = 'saborlife-v7';
+const CACHE = 'saborlife-v8';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', event => {
   event.waitUntil(
