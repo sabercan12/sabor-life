@@ -1,5 +1,5 @@
 /* Sabor Life PWA - network-first for the page, cache-first for hashed assets */
-const CACHE = 'saborlife-v18';
+const CACHE = 'saborlife-v19';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -19,12 +19,22 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== location.origin) return;
   if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(new Request(event.request.url, { cache: 'no-cache' })).then(response => {
-        if (response.ok) { const copy = response.clone(); caches.open(CACHE).then(c => c.put('index.html', copy)); }
+    // الشبكة الأول، بس لو اتأخرت أكتر من ٢.٥ ثانية بنعرض النسخة المحفوظة على طول
+    // بدل ما الشاشة تفضل فاضية.
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const cached = await cache.match('index.html', { ignoreSearch: true });
+      const net = fetch(new Request(event.request.url, { cache: 'no-cache' })).then(response => {
+        if (response.ok) cache.put('index.html', response.clone());
         return response;
-      }).catch(() => caches.match('index.html', { ignoreSearch: true }))
-    );
+      });
+      if (!cached) return net;
+      const winner = await Promise.race([
+        net.catch(() => null),
+        new Promise(resolve => setTimeout(() => resolve(null), 2500)),
+      ]);
+      return winner || cached;
+    })());
     return;
   }
   event.respondWith(
